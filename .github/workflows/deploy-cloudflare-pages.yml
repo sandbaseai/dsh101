@@ -104,6 +104,17 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         shell: bash
         run: |
+          # Active Pages domains already have working DNS. Keep zone access
+          # confined to initial provisioning or pending domain activation.
+          if jq -e --arg apex "$CLOUDFLARE_CUSTOM_DOMAIN" --arg www "$CLOUDFLARE_WWW_DOMAIN" '
+            .success == true and
+            any(.result[]; .name == $apex and .status == "active") and
+            any(.result[]; .name == $www and .status == "active")
+          ' /tmp/dsh101-domains-current.json >/dev/null; then
+            echo "Both Pages domains are active. Leaving DNS unchanged."
+            exit 0
+          fi
+
           zones_url="https://api.cloudflare.com/client/v4/zones?name=${CLOUDFLARE_CUSTOM_DOMAIN}&account.id=${CLOUDFLARE_ACCOUNT_ID}"
           curl --fail-with-body --silent --show-error \
             --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
